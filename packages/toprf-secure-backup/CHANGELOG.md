@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking**: `generateShareImportItems`, `createNewUserShareImportItems` and `createKeyChangeShareImportItems` take `verifier` and `verifierId` after `keyShareIndex`, and encrypt each share together with them, so a copied encrypted share cannot be imported under another identity. The share is sent as `boundEncryptedShare` instead of `encryptedShare`, so SSS nodes that cannot check the owner reject the import instead of storing a corrupt share. ([#169](https://github.com/MetaMask/toprf-secure-backup/pull/169))
+
 ## [2.0.0]
 
 ### Added
