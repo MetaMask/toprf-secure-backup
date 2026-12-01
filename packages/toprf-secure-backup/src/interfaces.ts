@@ -442,11 +442,12 @@ export type FetchAllSecretDataParams = {
 };
 
 /**
- * Proof that the user owns the old key when changing to a new password/key
- * Contains a signature created with the old private key on a timestamp and new key share data.
+ * Proof that the user owns the old key when changing to a new password/key.
+ * Contains a signature created with the old private key over the timestamp,
+ * new key share data, new auth public key, verifier, and verifier ID.
  */
 export type KeyChangeProof = {
-  oldKeySignature: string;
+  boundOldKeySignature: string;
   signatureTimestamp: number;
 };
 

@@ -211,6 +211,9 @@ export const createKeyChangeRequestParams = async (
     userId,
   } = params;
 
+  const pubKey = uint8ArrayToHex(newAuthPubKey);
+  const verifier = groupedAuthConnectionId ?? authConnectionId;
+
   // Generate share import items with the old auth private key for signing
   const shareImportItems = await generateShareImportItems<'keyChange'>(
     nodeEndpointsMap,
@@ -218,12 +221,15 @@ export const createKeyChangeRequestParams = async (
     newOprfKey,
     keyShareIndex,
     oldAuthPrivKey,
+    pubKey,
+    verifier,
+    userId,
   );
 
   return {
-    pubKey: uint8ArrayToHex(newAuthPubKey),
+    pubKey,
     shareImportItems,
-    verifier: groupedAuthConnectionId ?? authConnectionId,
+    verifier,
     verifierId: userId,
   };
 };
