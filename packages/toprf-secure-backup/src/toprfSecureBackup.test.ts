@@ -757,6 +757,7 @@ describe('toprf secret backup', function () {
           nodeAuthTokens: result.nodeAuthTokens,
           password: generateRandomPassword(),
           authConnectionId,
+          groupedAuthConnectionId: groupedConnId,
           userId,
         });
         expect(encKey).toBeDefined();
@@ -766,6 +767,67 @@ describe('toprf secret backup', function () {
         expect(encKey.encKey).toBeDefined();
       });
     });
+
+    it.each([
+      {
+        label: 'with groupedAuthConnectionId',
+        groupedAuthConnectionId: 'torus-test-health-aggregate',
+      },
+      {
+        label: 'without groupedAuthConnectionId',
+        groupedAuthConnectionId: undefined,
+      },
+    ])(
+      'should forward groupedAuthConnectionId to storeKeyShares ($label)',
+      async function ({ groupedAuthConnectionId }) {
+        const { authConnectionId, userId, toprfSecureBackup } = setup({
+          nodeDetailsOverride: {
+            indexes: [1, 2, 3, 4, 5],
+            pubKeys: [
+              { X: '1', Y: '1' },
+              { X: '2', Y: '2' },
+              { X: '3', Y: '3' },
+              { X: '4', Y: '4' },
+              { X: '5', Y: '5' },
+            ],
+            endpoints: [
+              'https://node-1.example/sss/jrpc',
+              'https://node-2.example/sss/jrpc',
+              'https://node-3.example/sss/jrpc',
+              'https://node-4.example/sss/jrpc',
+              'https://node-5.example/sss/jrpc',
+            ],
+          },
+        });
+        const nodeAuthTokens = [
+          { authToken: 'token-1', nodeIndex: 1, nodePubKey: 'pk-1' },
+        ];
+        const storeKeySharesSpy = jest
+          .spyOn(storeSharesRequestModule, 'storeKeyShares')
+          .mockResolvedValue({
+            id: 10,
+            jsonrpc: '2.0',
+            result: null,
+          });
+
+        await toprfSecureBackup.createAndPersistEncKey({
+          nodeAuthTokens,
+          password: 'test-password',
+          authConnectionId,
+          groupedAuthConnectionId,
+          userId,
+        });
+
+        expect(storeKeySharesSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            authConnectionId,
+            groupedAuthConnectionId,
+            userId,
+          }),
+        );
+        storeKeySharesSpy.mockRestore();
+      },
+    );
 
     it('should throw error if user is not authenticated while creating enc key', async function () {
       const { authConnectionId, userId, toprfSecureBackup } = setup();
@@ -842,6 +904,7 @@ describe('toprf secret backup', function () {
             nodeAuthTokens: result.nodeAuthTokens,
             password,
             authConnectionId,
+            groupedAuthConnectionId: groupedConnId,
             userId,
           });
 
@@ -1069,6 +1132,7 @@ describe('toprf secret backup', function () {
             nodeAuthTokens: result.nodeAuthTokens,
             password: originalPassword,
             authConnectionId,
+            groupedAuthConnectionId: groupedConnId,
             userId,
           });
 
@@ -1281,6 +1345,7 @@ describe('toprf secret backup', function () {
             nodeAuthTokens: result.nodeAuthTokens,
             password: originalPassword,
             authConnectionId,
+            groupedAuthConnectionId: groupedConnId,
             userId,
           });
 
@@ -2301,6 +2366,7 @@ describe('toprf secret backup', function () {
           nodeAuthTokens: result.nodeAuthTokens,
           password,
           authConnectionId,
+          groupedAuthConnectionId: groupedConnId,
           userId,
         });
 

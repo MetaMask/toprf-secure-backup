@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Forward `groupedAuthConnectionId` in `ToprfSecureBackup.createAndPersistEncKey` to `persistLocalKey` for aggregate (single-id) verifier logins.
+- Use `groupedAuthConnectionId` when selecting the proxy coordinator node in `changeKeyShares` for aggregate (single-id) verifier logins.
+
 ## [2.0.0]
 
 ### Added

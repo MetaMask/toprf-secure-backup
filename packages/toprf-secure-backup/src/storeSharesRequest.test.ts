@@ -1,3 +1,4 @@
+import { getProxyCoordinatorNodeIndex } from '@metamask/auth-network-utils';
 import { secp256k1 } from '@noble/curves/secp256k1';
 import { toBytes } from '@noble/hashes/utils';
 import { NodeDetailManager } from '@toruslabs/fetch-node-details';
@@ -10,6 +11,7 @@ import { OPRF, generateRandomScalar } from './oprf';
 import { resetRateLimits } from './resetRateLimits';
 import { changeKeyShares, storeKeyShares } from './storeSharesRequest';
 import { recoverTOPRFSeed } from './toprfEvalRequest';
+import * as utilsModule from './utils';
 import { createNodeEndpointsMap } from './utils';
 import { generateIdToken, generateRandomUserId } from '../tests/testHelpers';
 
@@ -494,4 +496,86 @@ describe('secure backup operations', function () {
       TOPRFError.jsonRpcError('Failed to validate key share index'),
     );
   });
+
+  it.each([
+    {
+      label: 'with groupedAuthConnectionId',
+      groupedAuthConnectionId: 'torus-test-health-aggregate',
+    },
+    {
+      label: 'without groupedAuthConnectionId',
+      groupedAuthConnectionId: undefined,
+    },
+  ])(
+    'should use the effective verifier for proxy coordinator selection and request params in changeKeyShares ($label)',
+    async function ({ groupedAuthConnectionId }) {
+      const authConnectionId = 'torus-test-health';
+      const userId = 'proxy-coordinator-test-user-1';
+      const nodeIndexes = [1, 2, 3, 4, 5];
+      const nodeEndpointsMap: Record<number, string> = {
+        1: 'https://node-1.example/sss/jrpc',
+        2: 'https://node-2.example/sss/jrpc',
+        3: 'https://node-3.example/sss/jrpc',
+        4: 'https://node-4.example/sss/jrpc',
+        5: 'https://node-5.example/sss/jrpc',
+      };
+      const nodePubKey = secp256k1.ProjectivePoint.fromPrivateKey(
+        secp256k1.utils.randomPrivateKey(),
+      ).toHex(false);
+      const authTokens = nodeIndexes.map((nodeIndex) => ({
+        authToken: Buffer.from(`token-${nodeIndex}`).toString('base64'),
+        nodeIndex,
+        nodePubKey,
+      }));
+      const expectedVerifier = groupedAuthConnectionId ?? authConnectionId;
+      const expectedCoordinatorIndex = getProxyCoordinatorNodeIndex(
+        nodeIndexes,
+        expectedVerifier,
+        userId,
+      );
+
+      // userId must map the grouped and sub verifiers to different coordinator nodes
+      const subVerifierCoordinatorIndex = getProxyCoordinatorNodeIndex(
+        nodeIndexes,
+        authConnectionId,
+        userId,
+      );
+      expect(expectedCoordinatorIndex === subVerifierCoordinatorIndex).toBe(
+        groupedAuthConnectionId === undefined,
+      );
+
+      const postSpy = jest
+        .spyOn(utilsModule, 'postJRPCRequest')
+        .mockResolvedValue({
+          id: 10,
+          jsonrpc: '2.0',
+          result: null,
+        });
+
+      const newAuthPubKey = new Uint8Array(33).fill(2);
+
+      await changeKeyShares({
+        nodeEndpointsMap,
+        authConnectionId,
+        groupedAuthConnectionId,
+        userId,
+        authTokens,
+        keyShareIndex: 2,
+        newOprfKey: generateRandomScalar(),
+        newAuthPubKey,
+        oldAuthPrivKey: 1n,
+      });
+
+      expect(postSpy).toHaveBeenCalledTimes(1);
+      const [calledEndpoint, calledRequest] = postSpy.mock.calls[0];
+      expect(calledEndpoint).toBe(nodeEndpointsMap[expectedCoordinatorIndex]);
+      expect(calledRequest).toMatchObject({
+        params: expect.objectContaining({
+          verifier: expectedVerifier,
+          verifier_id: userId,
+        }),
+      });
+      postSpy.mockRestore();
+    },
+  );
 });
