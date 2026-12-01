@@ -249,20 +249,31 @@ export const createEthereumSignature = (
 };
 
 /**
- * Creates a signature for key change using the share and old private key
+ * Creates a signature for key change using the share, new public key, owner identity, and old private key
  *
  * @param shareValue - Raw share value to sign
  * @param keyShareIndex - Key index for the share
  * @param nodeIndex - Node index
  * @param oldAuthPrivKey - Old auth private key for signing
- * @returns The signature and timestamp as KeyChangeProof
+ * @param pubKey - New auth public key in uncompressed hex format
+ * @param verifier - Verifier that owns the shares
+ * @param verifierId - Verifier ID that owns the shares
+ * @returns The bound signature and timestamp as KeyChangeProof
  */
 export const createKeyChangeProof = (
   shareValue: BN,
   keyShareIndex: number,
   nodeIndex: number,
   oldAuthPrivKey: bigint,
+  pubKey: string,
+  verifier: string,
+  verifierId: string,
 ): KeyChangeProof => {
+  if (!pubKey || !verifier || !verifierId) {
+    throw new Error(
+      'Bound key change proof requires non-empty pubKey, verifier, and verifierId',
+    );
+  }
   const timestamp = Math.floor(Date.now() / 1000);
   const shareBase64 = formatShareForSigning(shareValue);
 
@@ -271,6 +282,9 @@ export const createKeyChangeProof = (
     keyShareIndex,
     nodeIndex,
     timestamp,
+    pubKey,
+    verifier,
+    verifierId,
   });
 
   const jsonData = JSON.stringify(dataToSign);
@@ -278,7 +292,7 @@ export const createKeyChangeProof = (
   const signature = createEthereumSignature(dataHash, oldAuthPrivKey);
 
   return {
-    oldKeySignature: signature,
+    boundOldKeySignature: signature,
     signatureTimestamp: timestamp,
   };
 };
@@ -339,6 +353,9 @@ export const createNewUserShareImportItems = async (
  * @param authTokens - Auth tokens for each node
  * @param keyShareIndex - Key index for the shares
  * @param oldAuthPrivKey - Old private key for signing
+ * @param pubKey - New auth public key in uncompressed hex format
+ * @param verifier - Verifier that owns the shares
+ * @param verifierId - Verifier ID that owns the shares
  * @returns Share import items for key change flow
  */
 export const createKeyChangeShareImportItems = async (
@@ -347,6 +364,9 @@ export const createKeyChangeShareImportItems = async (
   authTokens: NodeAuthTokens,
   keyShareIndex: number,
   oldAuthPrivKey: bigint,
+  pubKey: string,
+  verifier: string,
+  verifierId: string,
 ): Promise<ShareImportItem<'keyChange'>[]> => {
   return Promise.all(
     authTokens.map(async (tokenData) => {
@@ -364,6 +384,9 @@ export const createKeyChangeShareImportItems = async (
         keyShareIndex,
         nodeIndex,
         oldAuthPrivKey,
+        pubKey,
+        verifier,
+        verifierId,
       );
 
       // Encrypt the share
@@ -399,7 +422,7 @@ export const createKeyChangeShareImportItems = async (
  * @param privKey - The private key to be used for the share import items.
  * @param keyShareIndex - The key share index to be used for the share import items.
  * @param args - Additional arguments based on ShareType.
- * When ShareType is 'keyChange', this must include the old auth private key for signing.
+ * When ShareType is 'keyChange', this must include the old auth private key, new auth public key hex, verifier, and verifierId.
  *
  * @returns The share import items containing the encrypted shares. Will be type
  * ShareImportItem<'standard'> when using standard flow or
@@ -412,21 +435,36 @@ export const generateShareImportItems = async <
   authTokens: NodeAuthTokens,
   privKey: bigint,
   keyShareIndex: number,
-  ...args: ShareType extends 'keyChange' ? [oldAuthPrivKey: bigint] : []
+  ...args: ShareType extends 'keyChange'
+    ? [
+        oldAuthPrivKey: bigint,
+        pubKey: string,
+        verifier: string,
+        verifierId: string,
+      ]
+    : []
 ): Promise<ShareImportItem<ShareType>[]> => {
   // First prepare the shares for all nodes
   const { shares } = prepareNodeShares(nodeEndpointsMap, privKey);
 
-  const oldAuthPrivKey = args[0];
+  const [oldAuthPrivKey, pubKey, verifier, verifierId] = args;
 
   // Generate appropriate share import items based on whether it's a key change
-  if (oldAuthPrivKey !== undefined) {
+  if (args.length > 0) {
+    if (oldAuthPrivKey === undefined || !pubKey || !verifier || !verifierId) {
+      throw new Error(
+        'Key change share import items require oldAuthPrivKey, pubKey, verifier, and verifierId',
+      );
+    }
     return createKeyChangeShareImportItems(
       shares,
       nodeEndpointsMap,
       authTokens,
       keyShareIndex,
       oldAuthPrivKey,
+      pubKey,
+      verifier,
+      verifierId,
     ) as unknown as ShareImportItem<ShareType>[];
   }
 

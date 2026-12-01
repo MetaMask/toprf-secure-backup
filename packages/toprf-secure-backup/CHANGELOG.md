@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking**: `createKeyChangeProof`, `createKeyChangeShareImportItems`, and `generateShareImportItems` (`'keyChange'`) now bind the key-change proof to `pubKey`, `verifier`, and `verifierId`. `KeyChangeProof` emits `boundOldKeySignature` (`bound_old_key_signature`) instead of `oldKeySignature` (`old_key_signature`) so a proof cannot be replayed with a substituted `pub_key` or identity.
+
 ## [2.0.0]
 
 ### Added
