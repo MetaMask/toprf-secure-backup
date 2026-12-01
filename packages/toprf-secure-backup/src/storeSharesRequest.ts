@@ -275,7 +275,7 @@ export const changeKeyShares = async (
 
   const proxyNodeEndpointIndex = getProxyCoordinatorNodeIndex(
     authTokens.map((token) => token.nodeIndex),
-    authConnectionId,
+    groupedAuthConnectionId ?? authConnectionId,
     userId,
   );
   const proxyNodeEndpoint = nodeEndpointsMap[proxyNodeEndpointIndex];

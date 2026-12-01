@@ -297,13 +297,22 @@ export class ToprfSecureBackup implements IToprfSecureBackup {
    * @param params - The parameters for creating the encryption key.
    * @param params.nodeAuthTokens - The tokens issued by the nodes on authenticating the user.
    * @param params.password - New password of the user.
+   * @param params.authConnectionId - The auth connection name used for authentication.
+   * @param params.groupedAuthConnectionId - An optional grouped auth connection name used for authentication with aggregate (single id) verifier.
+   * @param params.userId - The user id of the user.
    *
    * @returns The encryption key.
    */
   async createAndPersistEncKey(
     params: CreateEncryptionKeyParams,
   ): Promise<CreateEncryptionKeyResult> {
-    const { nodeAuthTokens, password, authConnectionId, userId } = params;
+    const {
+      nodeAuthTokens,
+      password,
+      authConnectionId,
+      groupedAuthConnectionId,
+      userId,
+    } = params;
     const { oprfKey, authKeyPair, encKey, pwEncKey } =
       await this.createLocalKey({
         password,
@@ -314,6 +323,7 @@ export class ToprfSecureBackup implements IToprfSecureBackup {
       oprfKey,
       authPubKey: authKeyPair.pk,
       authConnectionId,
+      groupedAuthConnectionId,
       userId,
     });
 
